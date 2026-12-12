@@ -63,6 +63,16 @@ tr:last-child td{border-bottom:0}
 .empty{padding:32px;text-align:center;color:var(--muted)}
 .note{max-width:1200px;margin:0 auto 40px;padding:0 20px;color:var(--muted);font-size:13px}
 @media(prefers-reduced-motion:no-preference){.tk{transition:transform .15s}.tk:hover{transform:translateY(-1px)}}
+@media(max-width:700px){
+  .wrap{border:0;background:none;overflow:visible}
+  table,tbody,tr,td{display:block;width:100%;min-width:0}
+  thead{display:none}
+  tr{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;padding:6px 0}
+  td{border:0;padding:8px 14px}
+  td[data-l]::before{content:attr(data-l);display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
+  .tk{min-width:0}
+  main{padding:0 12px}
+}
 </style>
 </head>
 <body>
@@ -149,24 +159,38 @@ function render(data){
   t.innerHTML = `<thead><tr><th>الرمز</th>${data.tfs.map(x=>`<th>${TFS[x]}</th>`).join('')}</tr></thead><tbody>`+
     rows.map(r=>{
       const px = Object.values(r.frames).find(f=>f&&f.price!=null);
-      return `<tr><td><div class="sym">${r.symbol}</div><div class="px num">${px?fmt(px.price):''}</div></td>${data.tfs.map(x=>`<td>${cell(r.frames[x])}</td>`).join('')}</tr>`;
+      return `<tr><td><div class="sym">${r.symbol}</div><div class="px num">${px?fmt(px.price):''}</div></td>${data.tfs.map(x=>`<td data-l="${TFS[x]}">${cell(r.frames[x])}</td>`).join('')}</tr>`;
     }).join('')+`</tbody>`;
 }
 
-let last=null;
+let last=null, runId=0;
 async function load(){
-  $('status').textContent='جارٍ التحميل...';
+  const my=++runId;
+  const syms=symbolsOf(market).split(',').map(s=>s.trim()).filter(Boolean);
+  const chunks=[];
+  for(let i=0;i<syms.length;i+=5) chunks.push(syms.slice(i,i+5));
   $('refresh').disabled=true;
-  try{
-    const q=new URLSearchParams({market, symbols:symbolsOf(market), tfs:tfs.join(',')});
-    const res=await fetch('/api/scan?'+q);
-    if(!res.ok) throw new Error((await res.json()).detail||res.status);
-    last=await res.json();
-    render(last);
-    $('status').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
-  }catch(e){
-    $('status').textContent='تعذّر التحميل: '+e.message;
-  }finally{$('refresh').disabled=false}
+  $('status').textContent='جارٍ التحميل...';
+  let rows=[], failed=0;
+  for(const ch of chunks){
+    if(my!==runId) return;
+    try{
+      const q=new URLSearchParams({market, symbols:ch.join(','), tfs:tfs.join(',')});
+      const res=await fetch('/api/scan?'+q);
+      if(!res.ok) throw new Error(res.status);
+      const data=await res.json();
+      rows=rows.concat(data.rows);
+      last={market, tfs:data.tfs, rows};
+      render(last);
+      $('status').textContent=`تم تحميل ${rows.length} من ${syms.length}`;
+    }catch(e){
+      failed++;
+      $('status').textContent='تعذّر تحميل جزء من القائمة، حاول التحديث بعد قليل';
+    }
+  }
+  if(my!==runId) return;
+  $('refresh').disabled=false;
+  if(!failed) $('status').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
 }
 
 function setup(){

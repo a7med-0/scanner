@@ -1,7 +1,5 @@
 import time
 import requests
-import pandas as pd
-import yfinance as yf
 
 _cache = {}
 TTL = 60  # ثانية
@@ -23,6 +21,7 @@ def _from_df(df):
 
 
 def fetch_yahoo(symbol, tf):
+    import yfinance as yf
     interval, period, resample = YF_MAP[tf]
     df = yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=False)
     if df is None or df.empty:

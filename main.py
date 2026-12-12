@@ -30,7 +30,7 @@ def scan(market: str, symbols: str, tfs: str = "15m,1h,4h"):
     if not syms or not tf_list:
         raise HTTPException(400, "حدّد رموزاً وفريمات صحيحة")
     jobs = [(s, tf) for s in syms for tf in tf_list]
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         res = list(ex.map(lambda j: scan_one(market, j[0], j[1]), jobs))
     out = {s: {} for s in syms}
     for (s, tf), r in zip(jobs, res):
