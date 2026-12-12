@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ماسح صفقات جدول جميل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9edf1; --surface:#ffffff; --ink:#14212b; --muted:#66757f; --line:#d5dce2;
+  --buy:#0e7c66; --buy-bg:#dff3ed; --sell:#b3372f; --sell-bg:#f8e3e1; --entry:#a8740a; --entry-bg:#f7edd3;
+  --accent:#14212b; --accent-ink:#ffffff;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#11181f; --surface:#1a232c; --ink:#e6ecf0; --muted:#8c9ba5; --line:#2b3742;
+  --buy:#4cc4a6; --buy-bg:#143a31; --sell:#ef8a82; --sell-bg:#442220; --entry:#e3b24a; --entry-bg:#3d3216;
+  --accent:#e6ecf0; --accent-ink:#11181f;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:15px;line-height:1.5}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
+header{padding:20px 20px 0;max-width:1200px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px;font-weight:700}
+header p{margin:0;color:var(--muted)}
+.bar{max-width:1200px;margin:16px auto 0;padding:0 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.tabs{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:8px;border:1px solid var(--line)}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:8px 14px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,textarea,.btn{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.btn{cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--entry);outline-offset:2px}
+label.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
+.status{margin-inline-start:auto;color:var(--muted);font-size:13px}
+details.list{max-width:1200px;margin:12px auto 0;padding:0 20px}
+details.list summary{cursor:pointer;color:var(--muted);font-weight:600}
+details.list textarea{width:100%;height:84px;margin-top:8px;direction:ltr;text-align:left}
+main{max-width:1200px;margin:16px auto 40px;padding:0 20px}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:680px}
+th{font-weight:600;color:var(--muted);text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.sym{font-weight:700;font-size:16px;white-space:nowrap}
+.px{color:var(--muted);font-size:13px}
+.none{color:var(--muted);font-size:13px;padding-top:6px}
+.res{font-size:12px;margin-top:2px}
+.res.w{color:var(--buy)} .res.l{color:var(--sell)}
+.err{color:var(--sell);font-size:12px}
+/* سلّم السعر: الأعلى سعراً في الأعلى */
+.tk{border-inline-start:4px solid;border-radius:6px;padding:6px 10px;min-width:170px}
+.tk.buy{border-color:var(--buy);background:var(--buy-bg)}
+.tk.sell{border-color:var(--sell);background:var(--sell-bg)}
+.tk .hd{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;margin-bottom:4px}
+.tk.buy .hd{color:var(--buy)} .tk.sell .hd{color:var(--sell)}
+.tk .ft{font-weight:500;color:var(--muted)}
+.lv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:2px 0;border-top:1px dashed var(--line)}
+.lv.tp b{color:var(--buy)} .lv.sl b{color:var(--sell)} .lv.en b{color:var(--entry)}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+.note{max-width:1200px;margin:0 auto 40px;padding:0 20px;color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:no-preference){.tk{transition:transform .15s}.tk:hover{transform:translateY(-1px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ماسح صفقات جدول جميل</h1>
+  <p>الصفقة تبقى ظاهرة حتى يتحقق الهدف أو يُضرب الوقف. الأسعار مبنية على شموع كل فريم نفسه.</p>
+</header>
+
+<div class="bar">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ctl">
+    <select id="tf0" aria-label="الفريم 1"></select>
+    <select id="tf1" aria-label="الفريم 2"></select>
+    <select id="tf2" aria-label="الفريم 3"></select>
+  </div>
+  <label class="chk"><input type="checkbox" id="onlyActive"> الصفقات النشطة فقط</label>
+  <button class="btn primary" id="refresh">تحديث</button>
+  <span class="status" id="status"></span>
+</div>
+
+<details class="list">
+  <summary>تعديل قائمة الرموز</summary>
+  <textarea id="symbols" aria-label="قائمة الرموز"></textarea>
+  <div style="margin-top:8px"><button class="btn" id="saveList">حفظ القائمة</button> <button class="btn" id="resetList">القائمة الافتراضية</button></div>
+</details>
+
+<main><div class="wrap"><table id="tbl"></table></div></main>
+<p class="note">للسعودية استخدم رمز الشركة مع .SR (مثل 2222.SR). للعملات الرقمية استخدم رمز Binance (مثل BTCUSDT). هذه أداة تحليل وليست توصية مالية.</p>
+
+<script>
+const MARKETS = {
+  us:     {name:'الأسهم الأمريكية', def:'AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA,SPY,QQQ'},
+  sa:     {name:'الأسهم السعودية',  def:'2222.SR,1120.SR,2010.SR,7010.SR,1180.SR,2380.SR,4030.SR,1211.SR'},
+  crypto: {name:'العملات الرقمية',  def:'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT,ADAUSDT'}
+};
+const TFS = {'15m':'M15','1h':'H1','4h':'H4','1d':'D1','1w':'W1'};
+const store = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let market = store.get('market','us');
+let tfs = store.get('tfs',['15m','1h','4h']);
+let lists = store.get('lists',{});
+let timer;
+
+const $ = id => document.getElementById(id);
+function symbolsOf(m){return lists[m] || MARKETS[m].def}
+
+function fmt(x){
+  if(x==null) return '-';
+  const a=Math.abs(x);
+  return x.toLocaleString('en-US',{maximumFractionDigits: a>=100?2:a>=1?4:6, minimumFractionDigits: a>=100?2:0});
+}
+function ago(iso){
+  if(!iso) return '';
+  const m=Math.max(0,(Date.now()-new Date(iso))/60000);
+  if(m<60) return `منذ ${Math.round(m)} د`;
+  if(m<1440) return `منذ ${Math.round(m/60)} س`;
+  return `منذ ${Math.round(m/1440)} يوم`;
+}
+
+function cell(f){
+  if(!f) return '';
+  if(f.error) return `<div class="err">${f.error}</div>`;
+  if(!f.active){
+    const r = f.last_res===1?'<div class="res w">آخر صفقة: تحقق الهدف</div>':f.last_res===-1?'<div class="res l">آخر صفقة: ضُرب الوقف</div>':'';
+    return `<div class="none">لا توجد صفقة</div>${r}`;
+  }
+  const sell = f.dir===-1;
+  const rows=[{k:'tp',t:'الهدف',v:f.tp},{k:'en',t:'الدخول',v:f.entry},{k:'sl',t:'الوقف',v:f.sl}].sort((a,b)=>b.v-a.v);
+  return `<div class="tk ${sell?'sell':'buy'}">
+    <div class="hd"><span>${sell?'بيع':'شراء'}</span><span class="ft">R:R <span class="num">1:${f.rr?f.rr.toFixed(2):'-'}</span> · ${ago(f.opened_at)}</span></div>
+    ${rows.map(r=>`<div class="lv ${r.k}"><span>${r.t}</span><b class="num">${fmt(r.v)}</b></div>`).join('')}
+  </div>`;
+}
+
+function render(data){
+  const only = $('onlyActive').checked;
+  let rows = data.rows.map(r=>({...r, n:data.tfs.filter(t=>r.frames[t]&&r.frames[t].active).length}));
+  if(only) rows = rows.filter(r=>r.n>0);
+  rows.sort((a,b)=>b.n-a.n);
+  const t=$('tbl');
+  if(!rows.length){t.innerHTML=`<tr><td class="empty">لا توجد صفقات نشطة الآن في هذه القائمة.</td></tr>`;return}
+  t.innerHTML = `<thead><tr><th>الرمز</th>${data.tfs.map(x=>`<th>${TFS[x]}</th>`).join('')}</tr></thead><tbody>`+
+    rows.map(r=>{
+      const px = Object.values(r.frames).find(f=>f&&f.price!=null);
+      return `<tr><td><div class="sym">${r.symbol}</div><div class="px num">${px?fmt(px.price):''}</div></td>${data.tfs.map(x=>`<td>${cell(r.frames[x])}</td>`).join('')}</tr>`;
+    }).join('')+`</tbody>`;
+}
+
+let last=null;
+async function load(){
+  $('status').textContent='جارٍ التحميل...';
+  $('refresh').disabled=true;
+  try{
+    const q=new URLSearchParams({market, symbols:symbolsOf(market), tfs:tfs.join(',')});
+    const res=await fetch('/api/scan?'+q);
+    if(!res.ok) throw new Error((await res.json()).detail||res.status);
+    last=await res.json();
+    render(last);
+    $('status').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
+  }catch(e){
+    $('status').textContent='تعذّر التحميل: '+e.message;
+  }finally{$('refresh').disabled=false}
+}
+
+function setup(){
+  $('tabs').innerHTML=Object.entries(MARKETS).map(([k,v])=>`<button role="tab" data-m="${k}" aria-selected="${k===market}">${v.name}</button>`).join('');
+  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;market=b.dataset.m;store.set('market',market);
+    [...$('tabs').children].forEach(x=>x.setAttribute('aria-selected',x.dataset.m===market));
+    $('symbols').value=symbolsOf(market).replace(/,/g,', ');load()};
+  for(let i=0;i<3;i++){
+    const s=$('tf'+i);
+    s.innerHTML=Object.entries(TFS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+    s.value=tfs[i];
+    s.onchange=()=>{tfs[i]=s.value;tfs=[...new Set(tfs)];store.set('tfs',tfs);load()};
+  }
+  $('symbols').value=symbolsOf(market).replace(/,/g,', ');
+  $('saveList').onclick=()=>{lists[market]=$('symbols').value.split(/[\s,]+/).filter(Boolean).join(',');store.set('lists',lists);load()};
+  $('resetList').onclick=()=>{delete lists[market];store.set('lists',lists);$('symbols').value=MARKETS[market].def.replace(/,/g,', ');load()};
+  $('onlyActive').onchange=()=>last&&render(last);
+  $('refresh').onclick=load;
+  load();
+  timer=setInterval(load,60000);
+}
+setup();
+</script>
+</body>
+</html>
